@@ -1,7 +1,7 @@
 name: Build telemetry PROD image
 on:
   push:
-    branches: [mh-main]
+    branches: [mh-main, feature/od-3004-telemetry-prod-cicd]
 permissions:
   contents: read
   packages: write

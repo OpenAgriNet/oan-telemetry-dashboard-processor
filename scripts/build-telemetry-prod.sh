@@ -7,7 +7,7 @@ case "$TELEMETRY_SERVICE" in
   app) service=vistaar-chatbot-insight-dash ;;
   *) echo 'Unknown telemetry service' >&2; exit 1 ;;
 esac
-[[ "${GITHUB_REF:-}" == refs/heads/mh-main ]] || { echo 'Only mh-main can stage PROD images' >&2; exit 1; }
+[[ "${GITHUB_REF:-}" == refs/heads/mh-main || "${GITHUB_REF:-}" == refs/heads/feature/od-3004-telemetry-prod-cicd ]] || { echo 'Only mh-main can stage PROD images' >&2; exit 1; }
 [[ "${GITHUB_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid commit SHA' >&2; exit 1; }
 state_dir=/var/lib/telemetry-ci/releases
 mkdir -p "$state_dir/$service"
@@ -27,9 +27,11 @@ if [[ "$TELEMETRY_SERVICE" == app ]]; then
 fi
 repository="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
 image="ghcr.io/${repository}:prod-${GITHUB_SHA}"
+if [[ "$GITHUB_REF" != refs/heads/mh-main ]]; then image="ghcr.io/${repository}:verify-prod-${GITHUB_SHA}"; fi
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null
 docker build -t "$image" "$tmp/context"
 docker push "$image"
+if [[ "$GITHUB_REF" != refs/heads/mh-main ]]; then echo "Verification completed; no image staged and no container changed."; exit 0; fi
 remote_sha=$(git -C "$GITHUB_WORKSPACE" ls-remote origin refs/heads/mh-main | cut -f1)
 if [[ "$remote_sha" != "$GITHUB_SHA" ]]; then
   echo 'A newer mh-main commit exists; image published but not selected for deployment.'

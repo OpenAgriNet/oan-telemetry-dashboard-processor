@@ -1,0 +1,21 @@
+name: Deploy telemetry DEV
+on:
+  push:
+    branches: [mh-dev]
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: telemetry-dev-processor
+  cancel-in-progress: false
+jobs:
+  build-and-deploy:
+    runs-on: [self-hosted, linux, telemetry-dev-processor]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, publish and deploy
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEMETRY_SERVICE: processor
+        run: bash scripts/deploy-telemetry-dev.sh

@@ -79,8 +79,17 @@ recover() {
   return 1
 }
 
+replacement_started=false
+interrupted() {
+  trap - INT TERM
+  if [[ "$replacement_started" == true ]]; then recover || true; fi
+  exit 1
+}
+trap interrupted INT TERM
+replacement_started=true
 if ! "${compose[@]}" -f "$tmp/new.yml" up -d --no-deps --no-build "$service"; then
   recover || true
+  replacement_started=false
   exit 1
 fi
 healthy=false
@@ -88,9 +97,13 @@ for _ in {1..30}; do
   if check && [[ "$(docker inspect -f '{{.State.Running}}' "$container")" == true ]]; then healthy=true; break; fi
   sleep 2
 done
-if [[ "$healthy" != true ]]; then recover || true; exit 1; fi
+if [[ "$healthy" != true ]]; then recover || true; replacement_started=false; exit 1; fi
 
 # Retain the override and all rollback images; no image cleanup is performed.
-cp "$tmp/new.yml" "$state.tmp"
-mv -f "$state.tmp" "$state"
+if ! cp "$tmp/new.yml" "$state.tmp" || ! mv -f "$state.tmp" "$state"; then
+  recover || true
+  replacement_started=false
+  exit 1
+fi
+replacement_started=false
 echo "Deployed $image to $service. Previous image retained as $rollback_tag."

@@ -1,7 +1,7 @@
 name: Deploy telemetry DEV
 on:
   push:
-    branches: [mh-dev, feature/od-3004-telemetry-dev-cicd]
+    branches: [mh-dev]
 permissions:
   contents: read
   packages: write
@@ -14,25 +14,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Verify build and registry access without deployment
-        if: github.ref_name == 'feature/od-3004-telemetry-dev-cicd'
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.telemetry-cicd"
-          exec 9>"$HOME/.telemetry-cicd/deploy.lock"
-          flock -x 9
-          tmp=$(mktemp -d)
-          trap 'rm -rf "$tmp"' EXIT
-          export DOCKER_CONFIG="$tmp"
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          repo=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
-          image="ghcr.io/$repo:verify-$GITHUB_SHA"
-          docker build -t "$image" .
-          docker push "$image"
       - name: Build, publish and deploy
-        if: github.ref_name == 'mh-dev'
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TELEMETRY_SERVICE: processor

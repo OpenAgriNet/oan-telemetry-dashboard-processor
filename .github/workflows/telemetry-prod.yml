@@ -1,0 +1,21 @@
+name: Build telemetry PROD image
+on:
+  push:
+    branches: [mh-main]
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: telemetry-prod-processor
+  cancel-in-progress: false
+jobs:
+  build-and-stage:
+    runs-on: [self-hosted, linux, telemetry-prod-processor]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and stage image without deployment
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEMETRY_SERVICE: processor
+        run: bash scripts/build-telemetry-prod.sh
